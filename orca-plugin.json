@@ -1,0 +1,58 @@
+{
+  "manifestVersion": 2,
+  "id": "claude-usage-live",
+  "name": "Claude Usage Live",
+  "version": "0.1.2",
+  "description": "Limites Claude (5 h, semaine, crédits) en direct dans la barre d'état, avec couleurs et alertes.",
+  "engines": {
+    "orca": ">=1.4.300"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "capabilities": [
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "notifications:show"
+    },
+    {
+      "kind": "storage:own"
+    }
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "id": "refresh",
+        "title": "Actualiser l'usage Claude"
+      }
+    ],
+    "events": [
+      {
+        "on": "agent.status.changed"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "five-hour",
+        "text": "5h …",
+        "icon": "gauge",
+        "alignment": "left",
+        "command": "refresh"
+      },
+      {
+        "id": "weekly",
+        "text": "Sem. …",
+        "alignment": "left",
+        "command": "refresh"
+      },
+      {
+        "id": "credits",
+        "text": "Crédits …",
+        "alignment": "left",
+        "command": "refresh"
+      }
+    ]
+  }
+}
