@@ -15,8 +15,8 @@ Il faut Orca 1.4.300 ou plus récent, et Claude Code connecté à un abonnement 
 
 ```sh
 orca plugin install SVILLEBRUN/claude-usage-live   # affiche les accès et la commande avec --approve
-orca plugin update SVILLEBRUN.claude-usage-live    # mettre à jour
-orca plugin logs SVILLEBRUN.claude-usage-live      # erreurs éventuelles
+orca plugin update svillebrun.claude-usage-live    # mettre à jour
+orca plugin logs svillebrun.claude-usage-live      # erreurs éventuelles
 ```
 
 ## Développer
