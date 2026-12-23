@@ -11,13 +11,35 @@ Affiche les limites Claude en direct dans la barre d'état d'Orca : 5 h, semaine
 
 ## Installer
 
-Il faut Orca 1.4.300 ou plus récent, et Claude Code connecté à un abonnement Claude.
+Il faut Orca 1.4.300 ou plus récent, et Claude Code à jour, connecté à un abonnement Claude.
 
 ```sh
-orca plugin install SVILLEBRUN/claude-usage-live   # affiche les accès et la commande avec --approve
-orca plugin update svillebrun.claude-usage-live    # mettre à jour
-orca plugin logs svillebrun.claude-usage-live      # erreurs éventuelles
+orca plugin install svillebrun.claude-usage-live
 ```
+
+Orca affiche les accès demandés et la même commande avec `--approve ap1-…` : la relancer telle quelle. L'installation a réussi quand la barre d'état affiche des pourcentages : `running` dans `orca plugin list` dit seulement que le plugin tourne, pas que Claude répond.
+
+Si l'ancienne version `local.claude-usage-live` est installée, la retirer **après** cette vérification :
+
+```sh
+orca plugin uninstall local.claude-usage-live
+```
+
+## Mettre à jour
+
+Rien à faire : Orca installe seul les nouvelles versions du catalogue communautaire, environ 12 h après leur mise en ligne, si « Update plugins automatically » est activé (par défaut). Pour ne pas attendre :
+
+```sh
+orca plugin update svillebrun.claude-usage-live
+```
+
+Orca ne redemande une approbation que si la version réclame de nouveaux accès ; en attendant, l'ancienne continue de tourner.
+
+## Dépanner
+
+- **`plugin_system_disabled`** : dans Orca, Settings → Plugins → « Turn on plugins ».
+- **`orca` introuvable** : utiliser `/Applications/Orca.app/Contents/Resources/bin/orca`.
+- **« Claude : usage indisponible »** : `orca plugin logs svillebrun.claude-usage-live`. `unknown option` veut dire que Claude Code est trop ancien : `claude update`.
 
 ## Développer
 
@@ -26,4 +48,14 @@ orca plugin test .
 orca plugin validate .
 ```
 
-Publier une version : augmenter `version` dans `orca-plugin.json`, puis pousser un tag `vX.Y.Z`.
+Publier une version, depuis `main` avec tout commité :
+
+```sh
+scripts/release.sh 0.1.3
+```
+
+Le script lance les tests, met à jour `orca-plugin.json`, puis pousse le commit et le tag ensemble. Ne jamais déplacer un tag publié : corriger avec une nouvelle version. Le catalogue reprend le nouveau tag tout seul.
+
+## Licence
+
+MIT

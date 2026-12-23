@@ -41,3 +41,8 @@ test('échoue quand le CLI refuse, se ferme ou ne répond pas', async () => {
   await assert.rejects(readClaudeUsage([fakeClaude('setInterval(() => {}, 1000)')], 300), /pas répondu/)
   await assert.rejects(readClaudeUsage(['/nulle/part/claude'], 5_000), /introuvable/)
 })
+
+test('rapporte le message d’erreur du CLI quand il se ferme', async () => {
+  const outdated = `process.stderr.write("error: unknown option '--safe-mode'\\n", () => process.exit(1))`
+  await assert.rejects(readClaudeUsage([fakeClaude(outdated)], 5_000), /code 1.*unknown option '--safe-mode'/)
+})

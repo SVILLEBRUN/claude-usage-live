@@ -26,7 +26,11 @@ export const CLAUDE_COMMANDS = [
 
 function readFrom(command: string, timeoutMs: number): Promise<unknown> {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, ARGS, { cwd: tmpdir(), stdio: ['pipe', 'pipe', 'ignore'] })
+    const child = spawn(command, ARGS, { cwd: tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] })
+    let stderr = ''
+    child.stderr.on('data', (chunk) => {
+      stderr = `${stderr}${chunk}`.slice(-300)
+    })
     const finish = (settle: () => void): void => {
       clearTimeout(timer)
       child.kill()
@@ -38,7 +42,12 @@ function readFrom(command: string, timeoutMs: number): Promise<unknown> {
     )
     child.on('error', (error) => finish(() => reject(error)))
     child.on('close', (code) =>
-      finish(() => reject(new Error(`Claude s’est fermé sans répondre (code ${code})`)))
+      finish(() => {
+        const detail = stderr.trim()
+        reject(
+          new Error(`Claude s’est fermé sans répondre (code ${code})${detail ? ` : ${detail}` : ''}`)
+        )
+      })
     )
     child.stdin.on('error', () => {}) // le processus peut se fermer avant d'avoir tout lu
     createInterface({ input: child.stdout }).on('line', (line) => {
