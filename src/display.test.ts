@@ -49,12 +49,12 @@ test('masque une limite absente', () => {
   assert.equal(show({ rate_limits: { five_hour: { utilization: 5 } } }).weekly.visible, false)
 })
 
-test('signale une lecture de plus de 10 min au lieu de la faire passer pour du direct', () => {
-  const fresh = show(PLAN_ONLY, NOW - 7 * 60_000)['five-hour']
+test('signale une lecture de plus de 20 min au lieu de la faire passer pour du direct', () => {
+  const fresh = show(PLAN_ONLY, NOW - 17 * 60_000)['five-hour']
   assert.equal(fresh.icon, 'gauge')
-  const stale = show(PLAN_ONLY, NOW - 12 * 60_000)['five-hour']
+  const stale = show(PLAN_ONLY, NOW - 22 * 60_000)['five-hour']
   assert.equal(stale.icon, 'warning')
-  assert.match(stale.tooltip ?? '', /12 min/)
+  assert.match(stale.tooltip ?? '', /22 min/)
 })
 
 test('dit que l’usage est indisponible tant que rien n’a été lu', () => {

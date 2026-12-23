@@ -4,13 +4,14 @@ import { describeUsage } from './display'
 import { parseUsage, type Usage } from './usage'
 
 // Claude limite ces lectures par compte, et Orca y puise aussi : trop souvent, les deux sont refusés.
-const POLL_MS = 3 * 60_000
+// Même rythme que l'indicateur natif d'Orca, l'activité des agents remplaçant le retour sur la fenêtre.
+const POLL_MS = 15 * 60_000
 /** Le temps restant avance entre deux lectures, même si Claude ne répond pas. */
 const TICK_MS = 30_000
-/** Après des échecs répétés, un essai toutes les 15 min au plus. */
-const MAX_POLL_MS = 15 * 60_000
+/** Délai avant le prochain essai, selon le nombre d'échecs de suite. */
+const RETRY_MS = [5, 15, 30, 60].map((minutes) => minutes * 60_000)
 /** Écart minimal entre deux lectures déclenchées par l'activité des agents. */
-const ACTIVITY_GAP_MS = 2 * 60_000
+const ACTIVITY_GAP_MS = 5 * 60_000
 const MEMORY_KEY = 'alerts'
 
 export type UsageBarDeps = {
@@ -83,7 +84,7 @@ export function startUsageBar(orca: OrcaWorkerApi, { read, now, later }: UsageBa
       log(error)
     }
     if (stopped) return
-    const wait = Math.min(MAX_POLL_MS, POLL_MS * 2 ** Math.max(0, failures - 1))
+    const wait = failures === 0 ? POLL_MS : RETRY_MS[Math.min(failures, RETRY_MS.length) - 1]
     cancelPoll = later(() => void refresh(), wait)
     try {
       await render()
@@ -102,7 +103,8 @@ export function startUsageBar(orca: OrcaWorkerApi, { read, now, later }: UsageBa
 
   orca.commands.register('refresh', () => refresh())
   orca.events.on('agent.status.changed', () => {
-    if (stopped || running || cancelActivity) return
+    // Après un échec, seul le prochain essai prévu (ou un clic) relit : Claude a pu refuser l'excès de lectures.
+    if (stopped || running || cancelActivity || failures > 0) return
     const wait = startedAt + ACTIVITY_GAP_MS - now()
     if (wait <= 0) void refresh()
     else cancelActivity = later(() => void refresh(), wait)

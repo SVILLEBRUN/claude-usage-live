@@ -12,7 +12,7 @@ export type ItemPatch = {
 // Mêmes seuils que le panneau d'usage d'Orca.
 export const WARNING_PERCENT = 80
 export const DANGER_PERCENT = 90
-export const STALE_AFTER_MS = 10 * 60_000
+export const STALE_AFTER_MS = 20 * 60_000
 
 const CELLS = 8
 const HIDDEN: ItemPatch = { visible: false }

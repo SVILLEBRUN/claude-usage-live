@@ -3,6 +3,7 @@ import { startUsageBar } from './usage-bar'
 import { NOW, WITH_CREDITS } from './fixtures'
 
 type Read = () => Promise<unknown>
+const MIN = 60_000
 async function start(read: Read, storage: Record<string, any> = {}) {
   const clock = { now: NOW, timers: [] as { ms: number; run: () => void }[] }
   const host = mockHost({ storage, results: { 'notifications.show': { delivered: true } } })
@@ -49,12 +50,12 @@ test('affiche les trois indicateurs et alerte au démarrage', async () => {
   assert.deepEqual(bar.worker.refusals, [])
 })
 
-test('relit Claude toutes les 3 min, pas plus, pour ne pas épuiser le quota partagé avec Orca', async () => {
+test('relit Claude toutes les 15 min, pas plus, pour ne pas épuiser le quota partagé avec Orca', async () => {
   const bar = await start(async () => WITH_CREDITS)
-  await bar.elapse(170_000)
+  await bar.elapse(14 * MIN)
   assert.equal(bar.reads(), 1)
-  await bar.elapse(180_000)
-  await bar.elapse(180_000)
+  await bar.elapse(15 * MIN)
+  await bar.elapse(15 * MIN)
   assert.equal(bar.reads(), 3)
 })
 
@@ -65,9 +66,9 @@ test('ne répète pas une alerte déjà envoyée avant un redémarrage', async (
   assert.deepEqual(second.titles(), [])
 })
 
-test('relit dès qu’un agent change d’état, au plus une fois toutes les 2 min', async () => {
+test('relit dès qu’un agent change d’état, au plus une fois toutes les 5 min', async () => {
   const bar = await start(async () => WITH_CREDITS)
-  await bar.elapse(125_000)
+  await bar.elapse(6 * MIN)
   await bar.worker.emit('agent.status.changed', status('done'))
   await bar.settle()
   assert.equal(bar.reads(), 2)
@@ -75,7 +76,7 @@ test('relit dès qu’un agent change d’état, au plus une fois toutes les 2 m
   await bar.worker.emit('agent.status.changed', status('done'))
   await bar.settle()
   assert.equal(bar.reads(), 2)
-  await bar.elapse(120_000)
+  await bar.elapse(5 * MIN)
   assert.equal(bar.reads(), 3)
 })
 
@@ -92,16 +93,36 @@ test('garde la dernière lecture en cas d’échec, la signale, et espace les es
     return WITH_CREDITS
   })
   fail = true
-  await bar.elapse(180_000)
+  await bar.elapse(15 * MIN)
+  assert.equal(bar.reads(), 2)
   assert.match(bar.last('five-hour').text, /12 %/)
-  // Un échec isolé ne ralentit pas les lectures ; seuls les suivants les espacent.
-  await bar.elapse(180_000)
-  assert.equal(bar.reads(), 3)
-  await bar.elapse(180_000)
-  assert.equal(bar.reads(), 3)
-  await bar.elapse(300_000)
+  for (const [index, minutes] of [5, 15, 30, 60, 60].entries()) {
+    await bar.elapse(minutes * MIN - 1)
+    assert.equal(bar.reads(), index + 2)
+    await bar.elapse(minutes * MIN)
+    assert.equal(bar.reads(), index + 3)
+  }
   assert.equal(bar.last('five-hour').icon, 'warning')
   assert.ok(bar.worker.logs.some((line) => line.includes('hors ligne')))
+})
+
+test('n’accélère pas les essais avec l’activité des agents après un échec, mais relit au clic', async () => {
+  let fail = true
+  const bar = await start(async () => {
+    if (fail) throw new Error('trop de lectures')
+    return WITH_CREDITS
+  })
+  bar.clock.now += 10 * MIN
+  await bar.worker.emit('agent.status.changed', status('done'))
+  await bar.settle()
+  assert.equal(bar.reads(), 1)
+  fail = false
+  await bar.worker.command('refresh')
+  assert.equal(bar.reads(), 2)
+  bar.clock.now += 6 * MIN
+  await bar.worker.emit('agent.status.changed', status('done'))
+  await bar.settle()
+  assert.equal(bar.reads(), 3)
 })
 
 test('fait avancer le temps restant même quand Claude ne répond pas', async () => {
