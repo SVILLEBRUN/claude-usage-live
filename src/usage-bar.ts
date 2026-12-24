@@ -1,7 +1,7 @@
 import type { OrcaWorkerApi } from 'orca/worker'
 import { nextAlerts, type AlertMemory } from './alerts'
 import { describeUsage } from './display'
-import { parseUsage, type Usage } from './usage'
+import { isSignedOut, parseUsage, type Usage } from './usage'
 
 // Claude limite ces lectures par compte, et Orca y puise aussi : trop souvent, les deux sont refusés.
 // Même rythme que l'indicateur natif d'Orca, l'activité des agents remplaçant le retour sur la fenêtre.
@@ -26,6 +26,7 @@ export function startUsageBar(orca: OrcaWorkerApi, { read, now, later }: UsageBa
   let readAt: number | null = null
   let startedAt = -Infinity
   let failures = 0
+  let signedOut = false
   let stopped = false
   let running: Promise<void> | null = null
   let cancelPoll = (): void => {}
@@ -36,7 +37,7 @@ export function startUsageBar(orca: OrcaWorkerApi, { read, now, later }: UsageBa
     orca.log(error instanceof Error ? error.message : String(error))
 
   async function render(): Promise<void> {
-    for (const [id, patch] of Object.entries(describeUsage(usage, readAt, now()))) {
+    for (const [id, patch] of Object.entries(describeUsage(usage, readAt, now(), signedOut))) {
       await orca.host.call('statusBar.update', { id, ...patch })
     }
   }
@@ -74,7 +75,10 @@ export function startUsageBar(orca: OrcaWorkerApi, { read, now, later }: UsageBa
     cancelActivity = null
     startedAt = now()
     try {
-      const next = parseUsage(await read())
+      const response = await read()
+      signedOut = isSignedOut(response)
+      if (signedOut) throw new Error('Claude n’est pas connecté à un abonnement')
+      const next = parseUsage(response)
       if (!next) throw new Error('Claude n’a renvoyé aucune limite')
       usage = next
       readAt = now()

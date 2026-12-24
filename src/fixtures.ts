@@ -29,3 +29,9 @@ export const WITH_CREDITS = {
     }
   }
 }
+
+export const SIGNED_OUT = {
+  subscription_type: null,
+  rate_limits_available: false,
+  rate_limits: null
+}

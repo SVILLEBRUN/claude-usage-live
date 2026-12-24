@@ -3,11 +3,12 @@
 Affiche les limites Claude en direct dans la barre d'état d'Orca : 5 h, semaine et, si l'abonnement en a, crédits d'utilisation.
 
 - **Source** : la requête `get_usage` du CLI `claude`, sans prompt ni token consommé.
+- **Compte** : celui sélectionné dans Orca. Après un changement de compte, cliquer sur l'indicateur pour relire tout de suite.
 - **Rythme** : proche de l'indicateur natif d'Orca. Une lecture toutes les 15 min, au changement d'état d'un agent (toutes les 5 min au plus), au démarrage et au clic. Claude limite ces lectures par compte, et Orca en fait aussi. Après un échec, les essais s'espacent : 5, 15, 30, puis 60 min. Le temps restant avance toutes les 30 s.
 - **Couleurs et notifications** : jaune à 80 %, rouge à 90 %, dernière alerte à 100 %. Seuils dans `src/display.ts` (couleurs) et `src/alerts.ts` (notifications).
 - **Icône d'avertissement** : la dernière lecture date de plus de 20 min.
 
-`get_usage` est une requête interne du CLI : une mise à jour de Claude Code peut la changer.
+`get_usage` est une requête interne du CLI, et le compte sélectionné est lu dans un fichier interne d'Orca (`claude-profiles/selected-host`) : une mise à jour de Claude Code ou d'Orca peut les changer.
 
 ## Installer
 
@@ -39,6 +40,7 @@ Orca ne redemande une approbation que si la version réclame de nouveaux accès 
 
 - **`plugin_system_disabled`** : dans Orca, Settings → Plugins → « Turn on plugins ».
 - **`orca` introuvable** : utiliser `/Applications/Orca.app/Contents/Resources/bin/orca`.
+- **« Claude : non connecté »** : le compte sélectionné dans Orca n'est pas connecté à un abonnement Claude. Le reconnecter, puis cliquer sur l'indicateur.
 - **« Claude : usage indisponible »** : `orca plugin logs svillebrun.claude-usage-live`. `unknown option` veut dire que Claude Code est trop ancien : `claude update`.
 
 ## Développer

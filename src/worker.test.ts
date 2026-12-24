@@ -1,6 +1,6 @@
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import { startUsageBar } from './usage-bar'
-import { NOW, WITH_CREDITS } from './fixtures'
+import { NOW, SIGNED_OUT, WITH_CREDITS } from './fixtures'
 
 type Read = () => Promise<unknown>
 const MIN = 60_000
@@ -151,4 +151,18 @@ test('ne laisse aucun minuteur après la désactivation', async () => {
   assert.ok(timers.size > 0)
   stop?.()
   assert.equal(timers.size, 0)
+})
+
+test('dit que Claude n’est pas connecté, puis affiche les limites après connexion', async () => {
+  let answer: unknown = SIGNED_OUT
+  const bar = await start(async () => answer)
+  assert.equal(bar.last('five-hour').text, 'Claude : non connecté')
+  answer = WITH_CREDITS
+  await bar.elapse(5 * MIN)
+  assert.match(bar.last('five-hour').text, /12 %/)
+})
+
+test('ne parle pas de connexion quand la réponse est seulement illisible', async () => {
+  const bar = await start(async () => ({ rate_limits: {} }))
+  assert.equal(bar.last('five-hour').text, 'Claude : usage indisponible')
 })

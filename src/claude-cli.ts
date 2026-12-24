@@ -1,6 +1,7 @@
 // Demande l'usage en direct au CLI Claude (`get_usage`), avec la connexion qu'il gère lui-même.
 // Aucun prompt n'est envoyé, donc aucun token n'est consommé.
 import { spawn } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -24,9 +25,26 @@ export const CLAUDE_COMMANDS = [
   'claude'
 ]
 
-function readFrom(command: string, timeoutMs: number): Promise<unknown> {
+/**
+ * Dossier de configuration du compte Claude sélectionné dans Orca. Orca ne le transmet pas aux plugins,
+ * mais le tient à jour dans ce fichier interne : absent sans compte géré, vide pour le compte par défaut.
+ */
+async function selectedConfigDir(orcaData: string | undefined): Promise<string | null> {
+  if (!orcaData) return null
+  try {
+    return (await readFile(join(orcaData, 'claude-profiles/selected-host'), 'utf8')).trim() || null
+  } catch {
+    return null
+  }
+}
+
+function readFrom(command: string, timeoutMs: number, configDir: string | null): Promise<unknown> {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, ARGS, { cwd: tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] })
+    const child = spawn(command, ARGS, {
+      cwd: tmpdir(),
+      env: configDir ? { ...process.env, CLAUDE_CONFIG_DIR: configDir } : process.env,
+      stdio: ['pipe', 'pipe', 'pipe']
+    })
     let stderr = ''
     child.stderr.on('data', (chunk) => {
       stderr = `${stderr}${chunk}`.slice(-300)
@@ -75,11 +93,13 @@ function readFrom(command: string, timeoutMs: number): Promise<unknown> {
 
 export async function readClaudeUsage(
   commands: readonly string[] = CLAUDE_COMMANDS,
-  timeoutMs = 20_000
+  timeoutMs = 20_000,
+  orcaData = process.env.ORCA_USER_DATA_PATH
 ): Promise<unknown> {
+  const configDir = await selectedConfigDir(orcaData)
   for (const command of commands) {
     try {
-      return await readFrom(command, timeoutMs)
+      return await readFrom(command, timeoutMs, configDir)
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     }

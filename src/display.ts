@@ -84,15 +84,18 @@ function describeCredits(credits: Credits | null): ItemPatch {
 export function describeUsage(
   usage: Usage | null,
   readAt: number | null,
-  now: number
+  now: number,
+  signedOut = false
 ): Record<ItemId, ItemPatch> {
   if (!usage || readAt === null) {
     return {
       'five-hour': {
-        text: 'Claude : usage indisponible',
+        text: signedOut ? 'Claude : non connecté' : 'Claude : usage indisponible',
         icon: 'warning',
         tone: 'neutral',
-        tooltip: 'Claude n’a pas encore donné tes limites. Clique pour réessayer.',
+        tooltip: signedOut
+          ? 'Connecte Claude Code à un abonnement Claude, puis clique pour réessayer.'
+          : 'Claude n’a pas encore donné tes limites. Clique pour réessayer.',
         visible: true
       },
       weekly: HIDDEN,

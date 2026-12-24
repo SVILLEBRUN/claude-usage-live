@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { assert, test } from 'orca/testing'
@@ -17,7 +17,8 @@ lines.on('line', (line) => {
   const { request_id, request } = JSON.parse(line)
   console.log('pas du JSON')
   const response = request.subtype === 'get_usage'
-    ? { rate_limits: { five_hour: { utilization: 42 } }, args: process.argv.slice(2) } : {}
+    ? { rate_limits: { five_hour: { utilization: 42 } }, args: process.argv.slice(2),
+        configDir: process.env.CLAUDE_CONFIG_DIR ?? null } : {}
   console.log(JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id, response } }))
 })
 setInterval(() => {}, 1000)`
@@ -45,4 +46,21 @@ test('échoue quand le CLI refuse, se ferme ou ne répond pas', async () => {
 test('rapporte le message d’erreur du CLI quand il se ferme', async () => {
   const outdated = `process.stderr.write("error: unknown option '--safe-mode'\\n", () => process.exit(1))`
   await assert.rejects(readClaudeUsage([fakeClaude(outdated)], 5_000), /code 1.*unknown option '--safe-mode'/)
+})
+
+test('lit le compte Claude sélectionné dans Orca, même s’il change entre deux lectures', async () => {
+  const orcaData = mkdtempSync(join(tmpdir(), 'orca-data-'))
+  const claude = fakeClaude(ANSWERING)
+  const configDir = async () => ((await readClaudeUsage([claude], 5_000, orcaData)) as any).configDir
+  const byDefault = process.env.CLAUDE_CONFIG_DIR ?? null
+  const select = (home: string) => writeFileSync(join(orcaData, 'claude-profiles/selected-host'), home)
+
+  assert.equal(await configDir(), byDefault) // aucun compte géré par Orca : pas de fichier
+  mkdirSync(join(orcaData, 'claude-profiles'))
+  select('/profils/a/home')
+  assert.equal(await configDir(), '/profils/a/home')
+  select('/profils/b/home')
+  assert.equal(await configDir(), '/profils/b/home')
+  select('') // compte par défaut sélectionné
+  assert.equal(await configDir(), byDefault)
 })

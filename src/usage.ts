@@ -70,6 +70,12 @@ function parseCredits(limits: Json): Credits | null {
   )
 }
 
+/** Vrai quand Claude répond sans abonnement : compte déconnecté, ou connecté par clé API. */
+export function isSignedOut(response: unknown): boolean {
+  const raw = asObject(response)
+  return raw?.rate_limits_available === false && raw.subscription_type === null
+}
+
 /** Null quand la réponse ne contient aucune limite lisible. */
 export function parseUsage(response: unknown): Usage | null {
   const limits = asObject(asObject(response)?.rate_limits)
